@@ -70,21 +70,21 @@ struct BarView: View {
                 } else {
                     CoreBars(groups: sampler.coreGroups, cores: sampler.cores)
                 }
-                if showCPUValue { value(Fmt.percent(sampler.cpu.total), width: 30) }
+                if showCPUValue { value(Fmt.percent(sampler.cpu.total), template: "100%") }
             }
 
             if showGPU, let gpu = sampler.gpu {
                 segment(.gpu) {
                     label("GPU")
                     VerticalMeter(segments: [Segment(value: gpu.device, color: Palette.gpu)])
-                    if showGPUValue { value(Fmt.percent(gpu.device), width: 30) }
+                    if showGPUValue { value(Fmt.percent(gpu.device), template: "100%") }
                 }
             }
 
             segment(.memory) {
                 label("RAM")
                 VerticalMeter(segments: [Segment(value: sampler.memory.percent, color: Palette.pressure(sampler.memory.pressureLevel))])
-                if showRAMValue { value(Fmt.gibPair(sampler.memory.used, sampler.memory.total), width: 46) }
+                if showRAMValue { value(Fmt.gibPair(sampler.memory.used, sampler.memory.total), template: Self.digitTemplate(Fmt.gibPair(sampler.memory.total, sampler.memory.total))) }
             }
 
             if showNetwork {
@@ -94,7 +94,7 @@ struct BarView: View {
                         rateLine("arrow.down", Fmt.compactRate(sampler.net.receivedRate), Palette.received)
                         rateLine("arrow.up", Fmt.compactRate(sampler.net.sentRate), Palette.sent)
                     }
-                    .frame(width: 40, alignment: .leading)
+                    .fixedSize()
                 }
             }
         }
@@ -128,11 +128,22 @@ struct BarView: View {
             .foregroundStyle(.secondary)
     }
 
-    private func value(_ text: String, width: CGFloat) -> some View {
-        Text(text)
-            .font(.system(size: 12, weight: .medium).monospacedDigit())
-            .lineLimit(1)
-            .frame(width: width, alignment: .trailing)
+    /// The field reserves the width of its widest possible value (an
+    /// invisible template), so it never truncates to "…" and never makes the
+    /// status item jump as digits change.
+    private func value(_ text: String, template: String) -> some View {
+        let font = Font.system(size: 12, weight: .medium).monospacedDigit()
+        return ZStack(alignment: .trailing) {
+            Text(template).font(font).hidden()
+            Text(text).font(font)
+        }
+        .lineLimit(1)
+        .fixedSize()
+    }
+
+    /// "16.0/16" -> "88.8/88": same shape, widest digits.
+    static func digitTemplate(_ text: String) -> String {
+        String(text.map { $0.isNumber ? "8" : $0 })
     }
 
     private func rateLine(_ symbol: String, _ text: String, _ color: Color) -> some View {
@@ -140,8 +151,14 @@ struct BarView: View {
             Image(systemName: symbol)
                 .font(.system(size: 7, weight: .heavy))
                 .foregroundStyle(color)
-            Text(text)
-                .font(.system(size: 9.5, weight: .medium).monospacedDigit())
+            // Widest compact rate is three digits plus a unit, e.g. "999K".
+            ZStack(alignment: .leading) {
+                Text("888K").hidden()
+                Text(text)
+            }
+            .font(.system(size: 9.5, weight: .medium).monospacedDigit())
+            .lineLimit(1)
+            .fixedSize()
         }
     }
 }
