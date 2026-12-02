@@ -88,8 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             openActivityMonitor()
             return
         }
-        let point = sender.convert(event.locationInWindow, from: nil)
-        let tab = frames.first { $0.value.minX <= point.x && point.x <= $0.value.maxX }?.key ?? state.tab
+        let tab = segment(at: clickX(in: sender, event: event)) ?? state.tab
 
         if popover.isShown {
             if tab == state.tab && !state.showingSettings {
@@ -109,6 +108,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         state.showingSettings = false
         state.tab = tab
         showPopover(relativeTo: anchorRect(for: tab, in: sender), of: sender)
+    }
+
+    /// Horizontal click position inside the status button.
+    ///
+    /// On recent macOS versions the status item's event can report a
+    /// `locationInWindow` that doesn't match the button's window (a click on
+    /// CPU came through as x=188, inside GPU), so derive the position from
+    /// the pointer's screen location and the button's on-screen frame.
+    private func clickX(in button: NSStatusBarButton, event: NSEvent) -> CGFloat {
+        if let window = button.window {
+            let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
+            let x = NSEvent.mouseLocation.x - rect.minX
+            if x >= -2 && x <= rect.width + 2 { return x }
+        }
+        return button.convert(event.locationInWindow, from: nil).x
+    }
+
+    /// The segment under `x`, or the nearest one when the click lands in a gap.
+    private func segment(at x: CGFloat) -> Tab? {
+        if let hit = frames.first(where: { $0.value.minX <= x && x <= $0.value.maxX }) { return hit.key }
+        return frames.min { distance($0.value, x) < distance($1.value, x) }?.key
+    }
+
+    private func distance(_ r: CGRect, _ x: CGFloat) -> CGFloat {
+        x < r.minX ? r.minX - x : x > r.maxX ? x - r.maxX : 0
     }
 
     private func anchorRect(for tab: Tab, in button: NSView) -> NSRect {
