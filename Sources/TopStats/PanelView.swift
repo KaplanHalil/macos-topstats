@@ -387,6 +387,7 @@ struct MemoryPane: View {
     private static let wiredColor = Color(nsColor: .systemRed)
     private static let compressedColor = Color(nsColor: .systemPurple)
     private static let cachedColor = Color(nsColor: .systemGray)
+    private static let swapColor = Color(nsColor: .systemTeal)
 
     var body: some View {
         let memory = sampler.memory
@@ -399,7 +400,7 @@ struct MemoryPane: View {
                               caption: Fmt.bytes(memory.used))
                     RingGauge(value: memory.pressure, color: Palette.pressure(memory.pressureLevel), title: "Pressure",
                               caption: pressureText(memory.pressureLevel))
-                    RingGauge(value: memory.swapPercent, color: Color(nsColor: .systemTeal), title: "Swap",
+                    RingGauge(value: memory.swapPercent, color: Self.swapColor, title: "Swap",
                               caption: Fmt.bytes(memory.swapUsed))
                 }
                 .padding(.vertical, 2)
@@ -423,6 +424,19 @@ struct MemoryPane: View {
                     InfoRow(title: "Wired Memory", value: Fmt.bytes(memory.wired), color: Self.wiredColor)
                     InfoRow(title: "Compressed", value: Fmt.bytes(memory.compressed), color: Self.compressedColor)
                     InfoRow(title: "Cached Files", value: Fmt.bytes(memory.cached), color: Self.cachedColor)
+                }
+            }
+
+            Card(title: "Swap", trailing: memory.swapTotal > 0
+                 ? "\(Fmt.bytes(memory.swapUsed)) of \(Fmt.bytes(memory.swapTotal))"
+                 : "Not in use") {
+                CapacityBar(segments: [
+                    Segment(value: memory.swapPercent, color: Self.swapColor),
+                ], height: 9)
+                VStack(spacing: 4) {
+                    InfoRow(title: "Swap Used", value: Fmt.bytes(memory.swapUsed), color: Self.swapColor)
+                    InfoRow(title: "Swap Free", value: Fmt.bytes(memory.swapTotal &- min(memory.swapUsed, memory.swapTotal)))
+                    InfoRow(title: "Swap Size", value: Fmt.bytes(memory.swapTotal))
                 }
             }
 
